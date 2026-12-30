@@ -153,20 +153,12 @@ public class StatFilesTest extends NbTestCase {
 
     public void testLockFile() throws IOException {
         FileObject fobj = getFileObject(testFile);
+        // Utilities initializes AWT, which can read native libraries on the first call.
+        // Leave room for Unix file normalization inside the measured operation.
+        int expectedCount = Utilities.isUnix() ? 1 : 0;
         monitor.reset();
         final FileLock lock = fobj.lock();
         try {
-            // TODO fragile
-            int expectedCount = 0;
-            if (Utilities.isUnix()) {
-                // called File.toURI() from FileUtil.normalizeFile()
-                expectedCount++;
-                // sun.awt.PlatformGraphicsInfo.getDefaultHeadlessProperty probes a .so or .dylib
-                // Runtime.version().feature() > 18
-                if (Integer.parseInt(System.getProperty("java.version").split("\\.")[0].split("-")[0]) > 18) {
-                    expectedCount++;
-                }
-            }
             // we check canWrite once
             monitor.getResults().assertResult(1, StatFiles.WRITE);
             // adding one for the canWrite access above
