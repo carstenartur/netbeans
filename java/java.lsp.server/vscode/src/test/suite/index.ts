@@ -20,9 +20,9 @@
 
 import * as path from 'path';
 import * as Mocha from 'mocha';
-import * as glob from 'glob';
+import { promises as fs } from 'fs';
 
-export function run(): Promise<void> {
+export async function run(): Promise<void> {
 	// Create the mocha test
 	const mocha = new Mocha({
 		ui: 'tdd',
@@ -32,30 +32,29 @@ export function run(): Promise<void> {
 
 	const testsRoot = path.resolve(__dirname, '..');
 
-	return new Promise((c, e) => {
-		setTimeout(function() {
-			glob('**/**.test.js', { cwd: testsRoot }, (err, files) => {
-				if (err) {
-					return e(err);
-				}
+	async function addTests(directory: string): Promise<void> {
+		for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
+			if (entry.name.startsWith('.')) {
+				continue;
+			}
+			const file = path.join(directory, entry.name);
+			if (entry.isDirectory()) {
+				await addTests(file);
+			} else if (entry.isFile() && entry.name.endsWith('.test.js')) {
+				mocha.addFile(file);
+			}
+		}
+	}
 
-				// Add files to the test suite
-				files.forEach(f => mocha.addFile(path.resolve(testsRoot, f)));
-
-				try {
-					// Run the mocha test
-					mocha.run(failures => {
-						if (failures > 0) {
-							e(new Error(`${failures} tests failed.`));
-						} else {
-							c();
-						}
-					});
-				} catch (err) {
-					console.error(err);
-					e(err);
-				}
-			});
-		}, 3000);
+	await new Promise(resolve => setTimeout(resolve, 3000));
+	await addTests(testsRoot);
+	return new Promise<void>((resolve, reject) => {
+		mocha.run(failures => {
+			if (failures > 0) {
+				reject(new Error(`${failures} tests failed.`));
+			} else {
+				resolve();
+			}
+		});
 	});
 }
